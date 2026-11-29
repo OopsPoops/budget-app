@@ -408,7 +408,8 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
 /* корзина покупок: колонки справа налево — галочка, цена, счётчик, название (1 строка, бегущая если длинное) */
 .bd-row.bk-row{height:auto;min-height:54px;padding-top:6px;padding-bottom:6px}
 .bk-info{flex:1;min-width:0}
-.bk-info .bd-title{display:block;overflow:hidden;white-space:nowrap}
+.bk-info .bd-title{display:block;overflow:hidden;white-space:nowrap;cursor:pointer}
+.bd-row .bk-info .bd-title.copied b{color:var(--teal);transition:color .15s}
 .bk-info .bd-title b{display:inline-block;white-space:nowrap;line-height:1.3;padding-right:10px}
 .bk-info .bd-title b.marq{animation:bkMarq var(--marq-dur,8s) ease-in-out infinite;will-change:transform}
 @keyframes bkMarq{0%,15%{transform:translateX(0)}60%,88%{transform:translateX(var(--marq-dist,0px))}89%,100%{transform:translateX(0)}}
@@ -1794,7 +1795,7 @@ function bkMarqueeInit(){
   if(over>6){
    const dist=over+4;
    b.style.setProperty('--marq-dist','-'+dist+'px');
-   b.style.setProperty('--marq-dur',Math.min(14,Math.max(3.5,dist/26))+'s');
+   b.style.setProperty('--marq-dur',Math.min(22,Math.max(6,dist/14))+'s');
    b.classList.add('marq');
   }
  });
@@ -2126,9 +2127,20 @@ basketHost.addEventListener('click',e=>{
   return;
  }
  if(B.noClick)return;
+ const title=e.target.closest('.bk-info .bd-title');
+ if(title){
+  const row=title.closest('.bd-row');
+  const it=row&&basketItems().find(x=>x.id===Number(row.dataset.id));
+  if(it){copyText(it.name);title.classList.add('copied');setTimeout(()=>title.classList.remove('copied'),700);selectionHaptic();}
+  return;
+ }
  const row=e.target.closest('.bd-row');
  if(row)openBasketEdit(Number(row.dataset.id));
 });
+function copyText(s){
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).catch(()=>{});return;}
+ try{const ta=document.createElement('textarea');ta.value=s;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}catch(e){}
+}
 
 // ---------- перетаскивание статей ----------
 // Порядок меняется долгим нажатием на строку в любом месте: удерживаешь HOLD_MS (2 секунды) — строка мерцает,
