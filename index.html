@@ -405,14 +405,17 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
 .ios-switch i{position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.04);transition:transform .28s cubic-bezier(.3,1.4,.4,1)}
 :root[data-theme="dark"] .ios-switch{background:#34c759;border-color:transparent}
 :root[data-theme="dark"] .ios-switch i{transform:translateX(20px)}
-/* корзина покупок: название до 2 строк, высота строки — по контенту */
+/* корзина покупок: колонки справа налево — галочка, цена, счётчик, название (1 строка, бегущая если длинное) */
 .bd-row.bk-row{height:auto;min-height:54px;padding-top:6px;padding-bottom:6px}
 .bk-info{flex:1;min-width:0}
-.bk-info .bd-title{display:block}
-.bk-info .bd-title b{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.3}
+.bk-info .bd-title{display:block;overflow:hidden;white-space:nowrap}
+.bk-info .bd-title b{display:inline-block;white-space:nowrap;line-height:1.3;padding-right:10px}
+.bk-info .bd-title b.marq{animation:bkMarq var(--marq-dur,8s) ease-in-out infinite;will-change:transform}
+@keyframes bkMarq{0%,15%{transform:translateX(0)}60%,88%{transform:translateX(var(--marq-dist,0px))}89%,100%{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.bk-info .bd-title b.marq{animation:none}}
 .bk-sub{display:block;margin-top:2px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bk-side{flex:none;display:flex;align-items:center;gap:8px}
-.bk-side .bk-sum{width:auto;min-width:0}
+.bk-side .bk-sum{flex:none;width:64px;text-align:right}
 .bk-row .bd-check{width:42px;height:40px}
 .bk-row .bd-check svg{width:24px;height:24px}
 .bk-qty{flex:none;display:flex;align-items:center;gap:2px}
@@ -1781,13 +1784,30 @@ function basketBodyHtml(){
   +'<button class="bd-add" type="button" data-act="badd"><span class="bd-plus">+</span>Добавить товар</button>'
   +'<div class="bk-total"><div><span>Итого</span>'+(bought.length?'<small>куплено '+money(basketSum(bought))+'</small>':'')+'</div><b>'+money(basketSum(open))+'</b></div>';
 }
+// длинные названия в корзине — бегущая строка: меряем переполнение и задаём сдвиг/длительность
+function bkMarqueeInit(){
+ basketHost.querySelectorAll('.bk-info .bd-title').forEach(t=>{
+  const b=t.querySelector('b');if(!b)return;
+  b.classList.remove('marq');
+  b.style.removeProperty('--marq-dist');b.style.removeProperty('--marq-dur');
+  const over=b.scrollWidth-t.clientWidth;
+  if(over>6){
+   const dist=over+4;
+   b.style.setProperty('--marq-dist','-'+dist+'px');
+   b.style.setProperty('--marq-dur',Math.min(14,Math.max(3.5,dist/26))+'s');
+   b.classList.add('marq');
+  }
+ });
+}
 function renderBasket(){
  if(B.dragging){B.pendingRender=true;return;}
  const body=basketHost;
  const y=window.scrollY;
  body.innerHTML=basketBodyHtml();
+ bkMarqueeInit();
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
+window.addEventListener('resize',()=>{if(!$('screen-basket').hidden)bkMarqueeInit();});
 function bkAdopt(data){
  B.items=data.items||[];B.deleted=data.deleted||[];
  // поверх ответа сервера возвращаем значения, по которым ещё летят запросы
