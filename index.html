@@ -733,7 +733,9 @@ function revealBudget(){
 }
 function showBudget(keepLoader){
   showView('budget');
-  if($('screen-home').hidden)switchTab('home');
+  // на главную переключаемся, только если ни одна вкладка не видна — иначе
+  // ответ /api/me, пришедший после ручного выбора вкладки, сбросил бы её
+  if(['screen-home','screen-basket','screen-settings'].every(id=>$(id).hidden))switchTab('home');
   if(!keepLoader)revealBudget();
   Budget.open();
 }
@@ -2278,7 +2280,7 @@ window.Budget={
  seedCache,
  open(){
   hideKeyboard();
-  window.scrollTo(0,0);
+  if(!$('screen-home').hidden)window.scrollTo(0,0);   // на других вкладках скролл не трогаем
   S.sel=null;                           // каждый раз начинаем с ближайшей будущей зарплаты
   S.ghost=null;
   S.expanded.clear();                   // подстатьи свёрнуты при каждом открытии
