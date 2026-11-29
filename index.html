@@ -405,17 +405,16 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
 .ios-switch i{position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.04);transition:transform .28s cubic-bezier(.3,1.4,.4,1)}
 :root[data-theme="dark"] .ios-switch{background:#34c759;border-color:transparent}
 :root[data-theme="dark"] .ios-switch i{transform:translateX(20px)}
-/* корзина покупок: правая колонка «сумма / счётчик», высота строки — по названию (до 2 строк) */
-.bd-row.bk-row{height:auto;min-height:60px;padding-top:7px;padding-bottom:7px}
+/* корзина покупок: название до 2 строк, высота строки — по контенту */
+.bd-row.bk-row{height:auto;min-height:54px;padding-top:6px;padding-bottom:6px}
 .bk-info{flex:1;min-width:0}
 .bk-info .bd-title{display:block}
 .bk-info .bd-title b{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.3}
 .bk-sub{display:block;margin-top:2px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bk-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px}
+.bk-side{flex:none;display:flex;align-items:center;gap:8px}
 .bk-side .bk-sum{width:auto;min-width:0}
-.bk-row .bd-check{width:42px;height:44px}
+.bk-row .bd-check{width:42px;height:40px}
 .bk-row .bd-check svg{width:24px;height:24px}
-.bk-row .bk-q{height:28px}
 .bk-qty{flex:none;display:flex;align-items:center;gap:2px}
 .bk-q{width:30px;height:30px;border-radius:10px;border:1px solid var(--card-border);background:var(--input-bg);color:var(--text);font-size:18px;font-weight:700;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .15s,opacity .15s}
 .bk-q:active{transform:scale(.88)}
@@ -1765,8 +1764,8 @@ function basketRowHtml(it){
  const pend=B.pending.has(it.id);
  return '<div class="bd-row bk-row'+(bought?' done':'')+(noprice?' noprice':'')+(pend?' bk-pending':'')+'" data-id="'+it.id+'">'
   +'<div class="bk-info"><div class="bd-title"><b>'+esc(it.name)+'</b></div><span class="bk-sub">'+esc((pend?'0':qtyText(it.qty))+' '+unit+' × '+money(it.price))+'</span></div>'
-  +'<div class="bk-side"><div class="bk-sum">'+money(pend?0:r2(it.qty*it.price))+'</div>'
-  +'<div class="bk-qty"><button class="bk-q" type="button" data-act="bq-dec" data-id="'+it.id+'"'+(pend?' disabled':'')+' aria-label="Меньше: '+esc(it.name)+'">−</button><span class="bk-qn">'+esc(pend?'0':qtyText(it.qty))+'</span><button class="bk-q" type="button" data-act="bq-inc" data-id="'+it.id+'" aria-label="Больше: '+esc(it.name)+'">+</button></div></div>'
+  +'<div class="bk-side"><div class="bk-qty"><button class="bk-q" type="button" data-act="bq-dec" data-id="'+it.id+'"'+(pend?' disabled':'')+' aria-label="Меньше: '+esc(it.name)+'">−</button><span class="bk-qn">'+esc(pend?'0':qtyText(it.qty))+'</span><button class="bk-q" type="button" data-act="bq-inc" data-id="'+it.id+'" aria-label="Больше: '+esc(it.name)+'">+</button></div>'
+  +'<div class="bk-sum">'+money(pend?0:r2(it.qty*it.price))+'</div></div>'
   +'<button class="bd-check" type="button" data-act="bbought" data-id="'+it.id+'" role="checkbox" aria-checked="'+(bought?'true':'false')+'" aria-label="Куплено: '+esc(it.name)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="10.2"/><path class="tick" d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg></button></div>';
 }
 function basketBodyHtml(){
