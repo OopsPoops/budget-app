@@ -1411,6 +1411,7 @@ $('bdFormBody').addEventListener('click',e=>{
  if(b){
   b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
   selectionHaptic();
+  if(b.parentNode.id==='bkUnit')bkPriceLabel();
   return;
  }
  // кнопки-действия внутри тела формы (например «0 ₽» рядом с суммой)
@@ -1455,6 +1456,7 @@ function formatMoneyInput(el){
 $('bdFormBody').addEventListener('input',e=>{
  if(e.target.matches('input[inputmode="decimal"]'))formatMoneyInput(e.target);
  if(e.target.id==='bkName')renderBkSuggest();
+ if(e.target.id==='bkQty')bkPriceLabel();
 });
 $('bdFormBody').addEventListener('click',e=>{
  const b=e.target.closest('.bk-sug');
@@ -1760,16 +1762,19 @@ const qtyText=q=>Number.isInteger(q)?String(q):String(Math.round(q*100)/100);
 const basketItems=()=>B.items||[];
 const bkOpenItems=()=>basketItems().filter(x=>!x.bought);
 const bkBoughtItems=()=>basketItems().filter(x=>x.bought);
-const basketSum=list=>r2(list.reduce((a,x)=>a+x.qty*x.price,0));
+// г и кг: цена — за всё указанное количество, а не за единицу
+const bkByQty=u=>u==='г'||u==='кг';
+const bkLineSum=it=>bkByQty(it.unit)?it.price:r2(it.qty*it.price);
+const basketSum=list=>r2(list.reduce((a,x)=>a+bkLineSum(x),0));
 function basketRowHtml(it){
  const bought=it.bought;
  const noprice=it.price<=0;
  const unit=it.unit||'шт';
  const pend=B.pending.has(it.id);
  return '<div class="bd-row bk-row'+(bought?' done':'')+(noprice?' noprice':'')+(pend?' bk-pending':'')+'" data-id="'+it.id+'">'
-  +'<div class="bk-info"><div class="bd-title"><b>'+esc(it.name)+'</b></div><span class="bk-sub">'+esc((pend?'0':qtyText(it.qty))+' '+unit+' × '+money(it.price))+'</span></div>'
+  +'<div class="bk-info"><div class="bd-title"><b>'+esc(it.name)+'</b></div><span class="bk-sub">'+esc((pend?'0':qtyText(it.qty))+' '+unit+(bkByQty(unit)?' — '+money(it.price):' × '+money(it.price)))+'</span></div>'
   +'<div class="bk-side"><div class="bk-qty"><button class="bk-q" type="button" data-act="bq-dec" data-id="'+it.id+'"'+(pend?' disabled':'')+' aria-label="Меньше: '+esc(it.name)+'">−</button><span class="bk-qn">'+esc(pend?'0':qtyText(it.qty))+'</span><button class="bk-q" type="button" data-act="bq-inc" data-id="'+it.id+'" aria-label="Больше: '+esc(it.name)+'">+</button></div>'
-  +'<div class="bk-sum">'+money(pend?0:r2(it.qty*it.price))+'</div></div>'
+  +'<div class="bk-sum">'+money(pend?0:bkLineSum(it))+'</div></div>'
   +'<button class="bd-check" type="button" data-act="bbought" data-id="'+it.id+'" role="checkbox" aria-checked="'+(bought?'true':'false')+'" aria-label="Куплено: '+esc(it.name)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="10.2"/><path class="tick" d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg></button></div>';
 }
 function basketBodyHtml(){
@@ -1816,6 +1821,7 @@ function bkAdopt(data){
   const it=B.items.find(x=>x.id===id);
   if(!it){B.want.delete(id);return;}
   if('qty' in o)it.qty=o.qty;
+  if('price' in o)it.price=o.price;
   if('bought' in o)it.bought=o.bought;
  });
  cacheSave();
@@ -1880,16 +1886,23 @@ function basketQty(id,dir){
   return;
  }
  const step=(it.unit&&it.unit!=='шт')?0.1:1;
- const q=r2(it.qty+dir*step);
+ const weighted=bkByQty(it.unit);
+ const oldQty=it.qty,oldPrice=it.price;
+ const q=r2(oldQty+dir*step);
  if(q<=0){startPendingDelete(it);return;}
  it.qty=q;
+ // для г/кг цена — за всё количество: при смене qty масштабируем её, чтобы цена за единицу не прыгала
+ if(weighted&&oldPrice>0)it.price=r2(oldPrice*q/oldQty);
  renderBasket();
  selectionHaptic();
- const qty=q;
+ const qty=q,price=it.price,name=it.name,unit=it.unit||'шт';
  const wkey=bkWant(id,'qty',q);
+ const wkey2=weighted?bkWant(id,'price',price):null;
  basketChain=basketChain.then(async()=>{
   try{
-   const data=await bcall('item/qty',{id,qty});
+   const data=weighted
+    ?await bcall('item/update',{id,name,qty,price,unit})
+    :await bcall('item/qty',{id,qty});
    bkAdopt(data);
    renderBasket();
   }catch(error){
@@ -1897,6 +1910,7 @@ function basketQty(id,dir){
    if(!(error&&error.status===401))basketLoad();
   }finally{
    bkWantDone(wkey);
+   if(wkey2)bkWantDone(wkey2);
   }
  });
 }
@@ -1974,7 +1988,7 @@ function basketFields(it){
   +'<div class="bk-form-row">'
   +'<label class="field"><span>Количество</span><input class="value-input" id="bkQty" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="1" value="'+(it?qtyText(it.qty):'1')+'"></label>'
   +'<div class="field bk-unit"><span>Единица</span><div class="bd-seg" id="bkUnit">'+units+'</div></div>'
-  +'<label class="field"><span>Цена, ₽</span><input class="value-input" id="bkPrice" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" value="'+(it?amountText(it.price):'')+'"></label>'
+  +'<label class="field"><span id="bkPriceLabel">Цена, ₽</span><input class="value-input" id="bkPrice" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" value="'+(it?amountText(it.price):'')+'"></label>'
   +'</div>';
 }
 function readBasketForm(){
@@ -1988,6 +2002,19 @@ function readBasketForm(){
  if(pr.error){formError(pr.error);return null;}
  const unit=$('bkUnit').querySelector('.on').dataset.v;
  return {name,qty:q.value,price:pr.value,unit};
+}
+// подпись поля цены зависит от единицы: шт/л — за единицу, г/кг — за указанное количество
+function bkPriceLabel(){
+ const el=$('bkPriceLabel');
+ if(!el)return;
+ const seg=$('bkUnit');
+ const unit=seg?seg.querySelector('.on').dataset.v:'шт';
+ const qtyRaw=($('bkQty')?$('bkQty').value:'').trim();
+ let text='Цена, ₽';
+ if(unit==='шт')text='Цена за штуку, ₽';
+ else if(unit==='л')text='Цена за литр, ₽';
+ else if(bkByQty(unit))text=qtyRaw?'Цена за '+qtyRaw+' '+unit+', ₽':'Цена за количество, ₽';
+ el.textContent=text;
 }
 // ---------- подсказки названий (как поиск блюд в примере) ----------
 const bkFold=t=>String(t||'').toLowerCase().replace(/ё/g,'е');
@@ -2059,6 +2086,7 @@ function openBasketAdd(){
   }
  });
  renderBkSuggest();
+ bkPriceLabel();
 }
 function openBasketEdit(id){
  const it=B.items&&B.items.find(x=>x.id===id);
@@ -2082,6 +2110,7 @@ function openBasketEdit(id){
   }}]
  });
  renderBkSuggest();
+ bkPriceLabel();
 }
 async function basketCommitOrder(list,ids){
  // Перетаскивание внутри одной группы: купленные всегда внизу, поэтому порядок
