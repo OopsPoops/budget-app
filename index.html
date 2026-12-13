@@ -444,7 +444,7 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
 .bk-sug:active{transform:scale(.94)}
 @keyframes bkSugIn{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
 .bk-total{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:13px 16px;border-radius:18px;background:var(--card-grad);border:1px solid var(--card-border);box-shadow:var(--shadow)}
-.save-pill{position:fixed;z-index:45;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:var(--card-grad);border:1px solid var(--card-border);box-shadow:var(--shadow);color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.1px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.save-pill{position:fixed;z-index:45;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%) translateY(-8px);display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:var(--card-grad);border:1px solid var(--card-border);box-shadow:var(--shadow);color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.1px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 .save-pill.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 .save-spin{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--muted) 25%,transparent);border-top-color:var(--blue);animation:saveSpin .8s linear infinite}
 @keyframes saveSpin{to{transform:rotate(360deg)}}
