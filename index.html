@@ -444,6 +444,11 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
 .bk-sug:active{transform:scale(.94)}
 @keyframes bkSugIn{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
 .bk-total{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:13px 16px;border-radius:18px;background:var(--card-grad);border:1px solid var(--card-border);box-shadow:var(--shadow)}
+.save-pill{position:fixed;z-index:45;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:var(--card-grad);border:1px solid var(--card-border);box-shadow:var(--shadow);color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.1px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.save-pill.visible{opacity:1;transform:translateX(-50%) translateY(0)}
+.save-spin{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--muted) 25%,transparent);border-top-color:var(--blue);animation:saveSpin .8s linear infinite}
+@keyframes saveSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.save-spin{animation:none}.save-pill{transition:none}}
 .bk-total>div{display:flex;flex-direction:column;gap:1px;min-width:0}
 .bk-total>div>span{font-size:14px;font-weight:700;color:var(--muted)}
 .bk-total>b{font-size:20px;font-weight:800;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -516,6 +521,8 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
     </div>
   </nav>
 </div>
+
+<div class="save-pill" id="savePill" role="status" aria-live="polite"><span class="save-spin" aria-hidden="true"></span>Сохраняю…</div>
 
 <div class="modal-backdrop" id="budgetFormBackdrop">
   <section class="modal" role="dialog" aria-modal="true" aria-labelledby="bdFormTitle">
@@ -725,7 +732,27 @@ async function request(path,options){
   return data.data;
 }
 const get=path=>request(path);
-const post=(path,payload)=>request(path,{method:'POST',body:JSON.stringify(payload||{})});
+// Плавающий индикатор «Сохраняю…»: виден, пока есть незавершённые POST-записи.
+// Появляется с задержкой, чтобы не мигать на быстрых операциях; гаснет через
+// 300 мс тишины, чтобы не дёргался между шагами очереди корзины.
+let savePending=0,saveShowT=null,saveHideT=null;
+function saveBegin(){
+ savePending++;
+ clearTimeout(saveHideT);
+ if(savePending===1)saveShowT=setTimeout(()=>{$('savePill').classList.add('visible');},350);
+}
+function saveEnd(){
+ savePending=Math.max(0,savePending-1);
+ if(savePending>0)return;
+ clearTimeout(saveShowT);
+ saveHideT=setTimeout(()=>{$('savePill').classList.remove('visible');},300);
+}
+const post=(path,payload)=>{
+ saveBegin();
+ return request(path,{method:'POST',body:JSON.stringify(payload||{})}).finally(saveEnd);
+};
+// если закрыть вкладку с незавершённым сохранением — данные могут не уйти на сервер
+window.addEventListener('beforeunload',e=>{if(savePending>0){e.preventDefault();e.returnValue='';}});
 
 function showView(name){
   ['login','budget'].forEach(id=>{$(id+'View').hidden=id!==name;});
