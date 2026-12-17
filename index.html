@@ -1171,9 +1171,11 @@ function summaryHtml(p){
 }
 // Ближайшие разовые расходы: все «Разовые» статьи (permanent=false) из зарплатных
 // периодов не раньше выбранной даты (S.sel), а если ничего не выбрано — не раньше
-// сегодня. Плоский список «дата / название / сумма».
+// сегодня. На «пустых» месяцах (S.ghost) S.sel остаётся на прошлой зарплате —
+// тогда считаем от первого числа просматриваемого месяца.
+// Плоский список «дата / название / сумма».
 function onceHtml(){
- const from=S.sel||todayIso();
+ const from=S.ghost?(S.ghost+'-01'):(S.sel||todayIso());
  const rows=[];
  let grand=0;
  S.state.periods.filter(x=>x.pay_date>=from).forEach(x=>{
@@ -1181,7 +1183,7 @@ function onceHtml(){
   x.items.forEach(it=>{
    if(it.level===2||it.permanent)return;
    grand=r2(grand+it.amount);
-   rows.push('<div class="bd-once-item"><span class="bd-once-when">'+when+'</span><span class="bd-once-name">'+esc(it.name)+'</span><b class="bd-sum">'+money(it.amount)+'</b></div>');
+   rows.push('<div class="bd-once-item"><span class="bd-once-when">'+when+'</span><span class="bd-once-name">'+esc(it.name)+'</span><b class="bd-sum">'+sumHtml(it)+'</b></div>');
   });
  });
  if(!rows.length)return '<section class="bd-card bd-once"><div class="bd-card-head">Ближайшие разовые расходы</div><div class="bd-empty">Разовых расходов впереди нет.</div></section>';
