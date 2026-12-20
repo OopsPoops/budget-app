@@ -293,7 +293,7 @@ button.bd-stat:active{transform:scale(.97)}
 .mx-title b{display:block;font-size:17px;font-weight:800;letter-spacing:-.2px}
 .mx-title span{display:block;font-size:12px;color:var(--muted);margin-top:1px}
 .mx-head-sp{flex:none;width:38px}
-.mx-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 0 calc(24px + env(safe-area-inset-bottom))}
+.mx-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 0 calc(92px + env(safe-area-inset-bottom))}
 .mx-table{border-collapse:separate;border-spacing:0;min-width:100%}
 .mx-table th,.mx-table td{border-bottom:1px solid var(--line);padding:8px 9px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mx-table thead th{position:sticky;top:0;background:var(--bg);z-index:4}
@@ -392,7 +392,7 @@ input:autofill{-webkit-text-fill-color:var(--input-text)!important;box-shadow:0 
 
 
 /* ===== Нижняя навигация: стеклянная капсула ===== */
-.bottom-nav-wrap{position:fixed;z-index:20;bottom:0;left:0;right:0;padding:0 12px calc(6px + env(safe-area-inset-bottom));pointer-events:none;transition:transform .22s ease,opacity .18s ease}
+.bottom-nav-wrap{position:fixed;z-index:25;bottom:0;left:0;right:0;padding:0 12px calc(6px + env(safe-area-inset-bottom));pointer-events:none;transition:transform .22s ease,opacity .18s ease}
 .bottom-nav{position:relative;isolation:isolate;pointer-events:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;width:min(83.333vw,484px);height:62px;margin:0 auto;border:0;border-radius:999px;overflow:hidden;background:radial-gradient(ellipse 130% 90% at 50% 0%,rgba(255,255,255,.180) 0%,rgba(255,255,255,.100) 45%,rgba(255,255,255,.050) 100%);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:0 15px 45px -11px rgba(0,0,0,.283),0 1px 2px rgba(0,0,0,.141),inset 0 0 8px rgba(255,255,255,.098),inset 0 4px 8px -4px rgba(0,0,0,.060),inset 0 -1px 1px rgba(255,255,255,.154),inset 0 1px 1px rgba(255,255,255,.700),inset 0 0 0 1px rgba(255,255,255,.380)}
 .bottom-nav::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 110% 65% at 50% -15%,rgba(255,255,255,.550) 0%,rgba(255,255,255,0) 70%);mix-blend-mode:screen;pointer-events:none;z-index:1}
 .bottom-nav::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.530),inset 0 1px 0 rgba(255,255,255,.800),inset 0 -1px 0 rgba(255,255,255,.175);pointer-events:none;z-index:1}
@@ -972,6 +972,7 @@ $('bootBody').addEventListener('click',e=>{if(e.target.closest('#bootRetry'))boo
 // ---------- нижняя навигация ----------
 const TABS=['home','basket','settings'];
 function switchTab(name){
+  closeMatrix();   // сводка — подстраница: любая вкладка нижнего меню её закрывает
   if(TABS.indexOf(name)<0)name='home';
   $('screen-home').hidden=name!=='home';
   $('screen-basket').hidden=name!=='basket';
