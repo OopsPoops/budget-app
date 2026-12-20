@@ -131,7 +131,8 @@ button{-webkit-tap-highlight-color:transparent}
 .bd-hero{background:var(--card-grad);border:1px solid var(--card-border);border-radius:24px;padding:10px 14px 12px;box-shadow:var(--shadow);margin-bottom:12px;transition:background .3s,border-color .3s}
 .bd-hero.over{background:linear-gradient(180deg,var(--bd-over-bg) 0%,transparent 70%),var(--card-grad);border-color:rgba(207,52,52,.28)}
 .bd-month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.bd-month-title{font-size:19px;font-weight:800;letter-spacing:-.3px;text-align:center;flex:1}
+.bd-month-title{font-size:19px;font-weight:800;letter-spacing:-.3px;text-align:center;flex:1;border:0;background:none;font-family:inherit;padding:4px 10px;border-radius:10px;cursor:pointer}
+.bd-month-title:active{background:var(--input-bg)}
 .bd-step{flex:none;width:40px;height:40px;border-radius:13px;border:1px solid var(--card-border);background:var(--input-bg);color:var(--text);font-size:23px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.5,.4,1),opacity .2s}
 .bd-step:disabled{opacity:.28;cursor:default}
 .bd-step:active:not(:disabled){transform:scale(.9)}
@@ -281,6 +282,34 @@ button.bd-stat:active{transform:scale(.97)}
 .bd-once-name{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd-once-item .bd-sum{font-size:15px}
 .bd-once-total{font-size:15px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* сводка: зарплаты × статьи — полноэкранная подстраница поверх бюджета */
+.mx-backdrop{position:fixed;inset:0;z-index:24;display:none;flex-direction:column;background:var(--bg);color:var(--text);animation:fade .18s ease}
+.mx-backdrop.visible{display:flex}
+.mx-head{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 14px 10px;flex:none}
+.mx-back{flex:none;width:38px;height:38px;border:0;border-radius:12px;background:var(--input-bg);color:var(--text);font-size:26px;font-weight:400;line-height:1;font-family:inherit;cursor:pointer}
+.mx-back:active{transform:scale(.94)}
+.mx-title{flex:1;min-width:0;text-align:center}
+.mx-title b{display:block;font-size:17px;font-weight:800;letter-spacing:-.2px}
+.mx-title span{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.mx-head-sp{flex:none;width:38px}
+.mx-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+.mx-table{border-collapse:separate;border-spacing:0;min-width:100%}
+.mx-table th,.mx-table td{border-bottom:1px solid var(--line);padding:8px 9px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mx-table thead th{position:sticky;top:0;background:var(--bg);z-index:4}
+.mx-name{position:sticky;left:0;z-index:3;background:var(--bg);text-align:left;width:158px;max-width:158px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}
+.mx-name b{font-size:15px}
+.mx-name .mx-sub{display:block;font-size:10.5px;color:var(--muted);font-weight:600;margin-top:1px}
+.mx-num{min-width:72px;font-weight:700}
+.mx-num .mx-pos{color:var(--bd-ok)}
+.mx-num .mx-neg{color:var(--bd-over)}
+.mx-corner{z-index:6}
+.mx-arth{min-width:92px;max-width:128px;padding:8px 6px;font-size:12px;font-weight:700;line-height:1.25;text-align:left;white-space:normal;vertical-align:bottom}
+.mx-c{min-width:56px;font-size:13px;font-weight:600;cursor:pointer}
+.mx-c:active{background:var(--input-bg)}
+.mx-c.done{color:var(--muted)}
+.mx-c .mx-was{font-size:11px;color:var(--muted)}
+.mx-empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:15px}
 
 /* формы и подтверждения */
 .bd-save{flex:1;min-height:46px;font-size:16px;border:0;background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,0) 62%),var(--blue);color:var(--bd-on-accent,#fff)}
@@ -545,6 +574,15 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
     </div>
     <div class="bd-links" id="bdFormLinks"></div>
   </section>
+</div>
+
+<div class="mx-backdrop" id="matrixBackdrop">
+  <div class="mx-head">
+    <button class="mx-back" id="matrixBack" type="button" aria-label="Назад">‹</button>
+    <div class="mx-title"><b id="matrixTitle">Сводка</b><span id="matrixSub"></span></div>
+    <div class="mx-head-sp"></div>
+  </div>
+  <div class="mx-scroll" id="matrixBody"></div>
 </div>
 
 <div class="modal-backdrop" id="statsBackdrop">
@@ -1054,6 +1092,7 @@ function setSheetLink(url){
 }
 function adopt(data,focus){
  S.state=data;
+ if(MX.open)mxFill();
  cacheSave();
  setSheetLink(data.sheet_url);
  const dates=data.periods.map(p=>p.pay_date);
@@ -1112,7 +1151,7 @@ function monthNavHtml(key){
  const {first,last}=monthBounds();
  const i=monthIdx(key);
  return '<div class="bd-month"><button class="bd-step" type="button" data-act="prev" aria-label="Предыдущий месяц"'+(i<=monthIdx(first)?' disabled':'')+'>‹</button>'
-  +'<div class="bd-month-title">'+monthTitle(key)+'</div>'
+  +'<button class="bd-month-title" type="button" data-act="matrix" data-month="'+key+'">'+monthTitle(key)+'</button>'
   +'<button class="bd-step" type="button" data-act="next" aria-label="Следующий месяц"'+(i>=monthIdx(last)+MAX_AHEAD?' disabled':'')+'>›</button></div>';
 }
 function heroHtml(p){
@@ -1444,7 +1483,8 @@ document.addEventListener('keydown',e=>{
  if(e.key!=='Escape')return;
  if(asking)closeSheet(null);
  else if(statsBackdrop.classList.contains('visible'))closeStats();
- else hideForm();
+ else if(formOpen())hideForm();
+ else if(MX.open)closeMatrix();
 });
 $('bdFormLinks').addEventListener('click',e=>{
  const b=e.target.closest('[data-fa]');
@@ -1646,6 +1686,71 @@ function openEditItem(id){
  });
 }
 
+// ---------- сводка: статьи × зарплаты ----------
+// Полноэкранная таблица «все траты на будущее»: строки — статьи (уровень 1,
+// без подстатей), столбцы — зарплатные периоды, сгруппированные по месяцам.
+const MX={open:false,key:null};
+const MX_WD=['вс','пн','вт','ср','чт','пт','сб'];
+const MX_MON=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+function matrixPeriods(key){return S.state.periods.filter(p=>p.month>=key);}
+function mxAmount(it){
+ return it.was?'<span class="mx-was"><s>'+money(it.was)+'</s>0</span>':money(it.amount);
+}
+function matrixTableHtml(periods){
+ // столбцы — уникальные статьи (уровень 1) в порядке первого появления:
+ // постоянные появляются в первом же месяце и идут первыми, разовые — по мере наступления
+ const cols=[],seen={};
+ periods.forEach(p=>p.items.forEach(it=>{
+  if(it.level===2)return;
+  const k=it.name+'|'+(it.permanent?1:0);
+  if(seen[k]===undefined){seen[k]=cols.length;cols.push({name:it.name,perm:it.permanent,cells:{}});}
+  cols[seen[k]].cells[p.pay_date]=it;
+ }));
+ // постоянные статьи — первыми столбцами, разовые — в конце
+ cols.sort((a,b)=>a.perm===b.perm?0:(a.perm?-1:1));
+ let html='<table class="mx-table"><thead><tr>'
+  +'<th class="mx-name mx-corner">Дата</th>'
+  +'<th class="mx-num">Доход</th><th class="mx-num">Остаток</th><th class="mx-num">Расходы</th>'
+  +cols.map(c=>'<th class="mx-arth" title="'+esc(c.name)+'"><i class="bd-tag '+(c.perm?'perm':'once')+'"></i>'+esc(c.name)+'</th>').join('')
+  +'</tr></thead><tbody>';
+ periods.forEach(p=>{
+  const i=dayInfo(p.pay_date);
+  const balCls=p.balance<0?'mx-neg':(p.balance>0?'mx-pos':'');
+  html+='<tr><td class="mx-name"><b>'+i.d+'.'+String(i.m).padStart(2,'0')+'</b><span class="mx-sub">'+MX_MON[i.m-1]+' · '+MX_WD[i.wd]+'</span></td>'
+   +'<td class="mx-num">'+money(p.income)+'</td>'
+   +'<td class="mx-num"><span class="'+balCls+'">'+signed(p.balance)+'</span></td>'
+   +'<td class="mx-num">'+money(p.expenses)+'</td>'
+   +cols.map(c=>{const it=c.cells[p.pay_date];
+    return it?'<td class="mx-c'+(it.done?' done':'')+'" data-id="'+it.id+'">'+mxAmount(it)+'</td>':'<td></td>';}).join('')
+   +'</tr>';
+ });
+ return html+'</tbody></table>';
+}
+function mxFill(){
+ if(!MX.open||!S.state)return;
+ const periods=matrixPeriods(MX.key);
+ $('matrixTitle').textContent='Сводка';
+ $('matrixSub').textContent=periods.length
+  ?(periods.length>1?monthTitle(periods[0].month)+' — '+monthTitle(periods[periods.length-1].month):monthTitle(periods[0].month))
+  :'';
+ $('matrixBody').innerHTML=periods.length
+  ?matrixTableHtml(periods)
+  :'<div class="mx-empty">В этом месяце и позже зарплатных периодов пока нет.</div>';
+}
+function openMatrix(key){
+ if(!S.state||S.busy)return;
+ MX.key=key;MX.open=true;
+ $('matrixBackdrop').classList.add('visible');
+ mxFill();
+ selectionHaptic();
+}
+function closeMatrix(){MX.open=false;$('matrixBackdrop').classList.remove('visible');}
+$('matrixBack').addEventListener('click',closeMatrix);
+$('matrixBody').addEventListener('click',e=>{
+ const c=e.target.closest('td.mx-c[data-id]');
+ if(c)openEditItem(Number(c.dataset.id));
+});
+
 // ---------- зарплата ----------
 function openSalary(){
  const p=current();
@@ -1778,6 +1883,7 @@ host.addEventListener('click',e=>{
   if(t.disabled)return;
   switch(t.dataset.act){
    case 'tab':selectPeriod(t.dataset.date);break;
+   case 'matrix':openMatrix(t.dataset.month);break;
    case 'prev':stepMonth(-1);break;
    case 'next':stepMonth(1);break;
    case 'salary':openSalary();break;
