@@ -89,6 +89,7 @@ button{-webkit-tap-highlight-color:transparent}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field>span{font-size:12.5px;color:var(--muted);text-align:center}
 .field .value-input{display:block;width:100%;max-width:100%;min-width:0;font-size:16px;min-height:44px;-webkit-appearance:none;appearance:none;text-align:center;margin:0}
+.field select.value-input{-webkit-appearance:auto;appearance:auto}
 .toast{font-size:12px;color:var(--muted);min-height:16px;margin:8px 2px 0}
 .toast:empty{display:none}
 .toast.success{color:#168653}
@@ -274,7 +275,8 @@ button.bd-stat:active{transform:scale(.97)}
 
 /* будущие разовые расходы: карточка внизу главного экрана */
 .bd-once{margin-top:12px}
-.bd-once-item{display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--line)}
+.bd-once-item{display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--line);cursor:pointer}
+.bd-once-item:active{background:var(--input-bg)}
 .bd-once-when{flex:none;width:38px;font-size:13px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
 .bd-once-name{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd-once-item .bd-sum{font-size:15px}
@@ -1183,7 +1185,7 @@ function onceHtml(){
   x.items.forEach(it=>{
    if(it.level===2||it.permanent)return;
    grand=r2(grand+it.amount);
-   rows.push('<div class="bd-once-item"><span class="bd-once-when">'+when+'</span><span class="bd-once-name">'+esc(it.name)+'</span><b class="bd-sum">'+sumHtml(it)+'</b></div>');
+   rows.push('<div class="bd-once-item" data-id="'+it.id+'"><span class="bd-once-when">'+when+'</span><span class="bd-once-name">'+esc(it.name)+'</span><b class="bd-sum">'+sumHtml(it)+'</b></div>');
   });
  });
  if(!rows.length)return '<section class="bd-card bd-once"><div class="bd-card-head">Ближайшие разовые расходы</div><div class="bd-empty">Разовых расходов впереди нет.</div></section>';
@@ -1581,10 +1583,10 @@ function openAddItem(){
   }
  });
 }
-function openAddSub(parent){
+function openAddSub(parent,payDate){
  const p=current();
  if(!p||S.busy)return;
- const pay=p.pay_date;
+ const pay=payDate||p.pay_date;
  showForm({
   icon:'🧾',title:'Подстатья · '+dayLabel(pay),html:itemFields(null,true),saveLabel:'Добавить',
   onSave:async()=>{
@@ -1596,30 +1598,45 @@ function openAddSub(parent){
   }
  });
 }
-async function saveItem(it,forceAmount){
+// выпадающий список существующих зарплатных периодов — для переноса статьи
+function payDateField(cur){
+ const opts=S.state.periods.map(x=>'<option value="'+x.pay_date+'"'+(x.pay_date===cur?' selected':'')+'>'+dayLabel(x.pay_date)+'</option>').join('');
+ return '<label class="field"><span>Дата зарплаты</span><select class="value-input" id="bdPayDate">'+opts+'</select></label>';
+}
+async function saveItem(it,forceAmount,curPay){
  const v=readItemForm();
  if(!v)return false;
  if(forceAmount!==null)v.amount=forceAmount;
  if(it.level===2)v.permanent=it.permanent;   // у подстатьи флаг — как у родителя
  const permSame=v.permanent===null||v.permanent===it.permanent;
- if(v.name===it.name&&v.amount===it.amount&&permSame)return true;
- await commit('item/update',{id:it.id,...v});
+ const sel=$('bdPayDate');
+ const pay=sel?sel.value:curPay;
+ const payChanged=pay&&curPay&&pay!==curPay;
+ if(!payChanged&&v.name===it.name&&v.amount===it.amount&&permSame)return true;
+ const payload={id:it.id,...v};
+ if(payChanged)payload.pay_date=pay;
+ await commit('item/update',payload);
  return true;
 }
+function findItemAnywhere(id){
+ for(const p of S.state.periods){const it=p.items.find(x=>x.id===id);if(it)return{period:p,it};}
+ return null;
+}
 function openEditItem(id){
- const p=current();
- const it=p&&p.items.find(x=>x.id===id);
- if(!it||S.busy)return;
+ const found=findItemAnywhere(id);
+ if(!found||S.busy)return;
+ const p=found.period,it=found.it;
  const isSub=it.level===2;
  showForm({
-  icon:isSub?'↳':'✏️',title:isSub?'Подстатья':'Статья',html:itemFields(it),
-  onSave:()=>saveItem(it,null),
+  icon:isSub?'↳':'✏️',title:(isSub?'Подстатья':'Статья')+' · '+dayLabel(p.pay_date),
+  html:itemFields(it)+(isSub?'':payDateField(p.pay_date)),
+  onSave:()=>saveItem(it,null,p.pay_date),
   links:[
-   ...(isSub?[]:[{id:'addsub',text:'＋ Подстатья',run:()=>{openAddSub(it);return false;}}]),
-   {id:'zero',text:'0 ₽',inline:true,run:()=>saveItem(it,0)},
+   ...(isSub?[]:[{id:'addsub',text:'＋ Подстатья',run:()=>{openAddSub(it,p.pay_date);return false;}}]),
+   {id:'zero',text:'0 ₽',inline:true,run:()=>saveItem(it,0,p.pay_date)},
    {id:'delete',text:'Удалить запись',danger:true,run:async()=>{
      uiHaptic('error');
-     const kids=(current()||{items:[]}).items.filter(x=>x.level===2&&x.parent===it.id).length;
+     const kids=p.items.filter(x=>x.level===2&&x.parent===it.id).length;
      const choice=await ask('Удалить запись?','Статья «'+it.name+'» исчезнет из этой зарплаты'+(kids?' вместе с '+kids+' '+plural(kids,['подстатьёй','подстатьями','подстатьями']):'')+'. В таблице запись останется с пометкой удаления.',[{id:'del',type:'destructive',text:'Удалить'},{id:'cancel',type:'cancel'}]);
      if(choice!=='del')return false;
      await commit('item/delete',{id:it.id});
@@ -1780,6 +1797,8 @@ host.addEventListener('click',e=>{
   return;
  }
  if(S.noClick)return;
+ const once=e.target.closest('.bd-once-item');
+ if(once){openEditItem(Number(once.dataset.id));return;}
  const row=e.target.closest('.bd-row,.bd-subrow');
  if(row)openEditItem(Number(row.dataset.id));
 });
