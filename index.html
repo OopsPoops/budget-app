@@ -310,6 +310,13 @@ button.bd-stat:active{transform:scale(.97)}
 .mx-c:active{background:var(--input-bg)}
 .mx-c.done{color:var(--muted)}
 .mx-c .mx-was{font-size:11px;color:var(--muted)}
+.mx-once{min-width:190px;max-width:240px;white-space:normal;text-align:left;vertical-align:top;padding-top:6px;padding-bottom:6px}
+.mx-ol{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 4px;font-size:12px;line-height:1.35;font-weight:600;cursor:pointer;border-radius:6px}
+.mx-ol:active{background:var(--input-bg)}
+.mx-ol.done{color:var(--muted)}
+.mx-ol-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mx-ol-s{flex:none;font-variant-numeric:tabular-nums}
+.mx-ol .mx-was{font-size:10px}
 .mx-empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:15px}
 
 /* формы и подтверждения */
@@ -1697,21 +1704,25 @@ function mxAmount(it){
  return it.was?'<span class="mx-was"><s>'+money(it.was)+'</s>0</span>':money(it.amount);
 }
 function matrixTableHtml(periods){
- // столбцы — уникальные статьи (уровень 1) в порядке первого появления:
- // постоянные появляются в первом же месяце и идут первыми, разовые — по мере наступления
+ // столбцами идут только постоянные статьи: разовые живут в одной колонке
+ // «Разовые» списком — иначе на каждую получался бы почти пустой столбец
  const cols=[],seen={};
  periods.forEach(p=>p.items.forEach(it=>{
-  if(it.level===2)return;
-  const k=it.name+'|'+(it.permanent?1:0);
-  if(seen[k]===undefined){seen[k]=cols.length;cols.push({name:it.name,perm:it.permanent,cells:{}});}
-  cols[seen[k]].cells[p.pay_date]=it;
+  if(it.level===2||!it.permanent)return;
+  if(seen[it.name]===undefined){seen[it.name]=cols.length;cols.push({name:it.name,cells:{}});}
+  cols[seen[it.name]].cells[p.pay_date]=it;
  }));
- // постоянные статьи — первыми столбцами, разовые — в конце
- cols.sort((a,b)=>a.perm===b.perm?0:(a.perm?-1:1));
+ const onceCell=p=>{
+  const list=p.items.filter(it=>it.level===1&&!it.permanent);
+  if(!list.length)return '<td class="mx-once"></td>';
+  return '<td class="mx-once">'+list.map(it=>
+   '<div class="mx-ol'+(it.done?' done':'')+'" data-id="'+it.id+'"><span class="mx-ol-n">'+esc(it.name)+'</span><span class="mx-ol-s">'+mxAmount(it)+'</span></div>').join('')+'</td>';
+ };
  let html='<table class="mx-table"><thead><tr>'
   +'<th class="mx-name mx-corner">Дата</th>'
   +'<th class="mx-num">Доход</th><th class="mx-num">Остаток</th><th class="mx-num">Расходы</th>'
-  +cols.map(c=>'<th class="mx-arth'+(c.perm?'':' once')+'" title="'+esc(c.name)+'">'+esc(c.name)+'</th>').join('')
+  +cols.map(c=>'<th class="mx-arth" title="'+esc(c.name)+'">'+esc(c.name)+'</th>').join('')
+  +'<th class="mx-arth once" title="Разовые траты каждой зарплаты">Разовые</th>'
   +'</tr></thead><tbody>';
  periods.forEach(p=>{
   const i=dayInfo(p.pay_date);
@@ -1722,6 +1733,7 @@ function matrixTableHtml(periods){
    +'<td class="mx-num">'+money(p.expenses)+'</td>'
    +cols.map(c=>{const it=c.cells[p.pay_date];
     return it?'<td class="mx-c'+(it.done?' done':'')+'" data-id="'+it.id+'">'+mxAmount(it)+'</td>':'<td></td>';}).join('')
+   +onceCell(p)
    +'</tr>';
  });
  return html+'</tbody></table>';
@@ -1747,7 +1759,7 @@ function openMatrix(key){
 function closeMatrix(){MX.open=false;$('matrixBackdrop').classList.remove('visible');}
 $('matrixBack').addEventListener('click',closeMatrix);
 $('matrixBody').addEventListener('click',e=>{
- const c=e.target.closest('td.mx-c[data-id]');
+ const c=e.target.closest('[data-id]');
  if(c)openEditItem(Number(c.dataset.id));
 });
 
