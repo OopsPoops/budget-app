@@ -297,14 +297,14 @@ button.bd-stat:active{transform:scale(.97)}
 .mx-table{border-collapse:separate;border-spacing:0;min-width:100%}
 .mx-table th,.mx-table td{border-bottom:1px solid var(--line);padding:8px 9px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mx-table thead th{position:sticky;top:0;background:var(--bg);z-index:4}
-.mx-name{position:sticky;left:0;z-index:3;background:var(--bg);text-align:left;width:158px;max-width:158px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}
+.mx-name{position:sticky;left:0;z-index:3;background:var(--bg);transform:translateZ(0);text-align:left;width:158px;max-width:158px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600;box-shadow:2px 0 8px -4px rgba(0,0,0,.22)}
 .mx-name b{font-size:15px}
-.mx-name .mx-sub{display:block;font-size:10.5px;color:var(--muted);font-weight:600;margin-top:1px}
 .mx-num{min-width:72px;font-weight:700}
 .mx-num .mx-pos{color:var(--bd-ok)}
 .mx-num .mx-neg{color:var(--bd-over)}
 .mx-corner{z-index:6}
 .mx-arth{min-width:92px;max-width:128px;padding:8px 6px;font-size:12px;font-weight:700;line-height:1.25;text-align:left;white-space:normal;vertical-align:bottom}
+.mx-arth.once{color:var(--blue)}
 .mx-c{min-width:56px;font-size:13px;font-weight:600;cursor:pointer}
 .mx-c:active{background:var(--input-bg)}
 .mx-c.done{color:var(--muted)}
@@ -1690,8 +1690,6 @@ function openEditItem(id){
 // Полноэкранная таблица «все траты на будущее»: строки — статьи (уровень 1,
 // без подстатей), столбцы — зарплатные периоды, сгруппированные по месяцам.
 const MX={open:false,key:null};
-const MX_WD=['вс','пн','вт','ср','чт','пт','сб'];
-const MX_MON=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
 function matrixPeriods(key){return S.state.periods.filter(p=>p.month>=key);}
 function mxAmount(it){
  return it.was?'<span class="mx-was"><s>'+money(it.was)+'</s>0</span>':money(it.amount);
@@ -1711,12 +1709,12 @@ function matrixTableHtml(periods){
  let html='<table class="mx-table"><thead><tr>'
   +'<th class="mx-name mx-corner">Дата</th>'
   +'<th class="mx-num">Доход</th><th class="mx-num">Остаток</th><th class="mx-num">Расходы</th>'
-  +cols.map(c=>'<th class="mx-arth" title="'+esc(c.name)+'"><i class="bd-tag '+(c.perm?'perm':'once')+'"></i>'+esc(c.name)+'</th>').join('')
+  +cols.map(c=>'<th class="mx-arth'+(c.perm?'':' once')+'" title="'+esc(c.name)+'">'+esc(c.name)+'</th>').join('')
   +'</tr></thead><tbody>';
  periods.forEach(p=>{
   const i=dayInfo(p.pay_date);
   const balCls=p.balance<0?'mx-neg':(p.balance>0?'mx-pos':'');
-  html+='<tr><td class="mx-name"><b>'+i.d+'.'+String(i.m).padStart(2,'0')+'</b><span class="mx-sub">'+MX_MON[i.m-1]+' · '+MX_WD[i.wd]+'</span></td>'
+  html+='<tr><td class="mx-name"><b>'+i.d+'.'+String(i.m).padStart(2,'0')+'</b></td>'
    +'<td class="mx-num">'+money(p.income)+'</td>'
    +'<td class="mx-num"><span class="'+balCls+'">'+signed(p.balance)+'</span></td>'
    +'<td class="mx-num">'+money(p.expenses)+'</td>'
