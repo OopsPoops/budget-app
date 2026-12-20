@@ -131,7 +131,7 @@ button{-webkit-tap-highlight-color:transparent}
 .bd-hero{background:var(--card-grad);border:1px solid var(--card-border);border-radius:24px;padding:10px 14px 12px;box-shadow:var(--shadow);margin-bottom:12px;transition:background .3s,border-color .3s}
 .bd-hero.over{background:linear-gradient(180deg,var(--bd-over-bg) 0%,transparent 70%),var(--card-grad);border-color:rgba(207,52,52,.28)}
 .bd-month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.bd-month-title{font-size:19px;font-weight:800;letter-spacing:-.3px;text-align:center;flex:1;border:0;background:none;font-family:inherit;padding:4px 10px;border-radius:10px;cursor:pointer}
+.bd-month-title{font-size:19px;font-weight:800;letter-spacing:-.3px;text-align:center;flex:1;border:0;background:none;font-family:inherit;color:var(--text);padding:4px 10px;border-radius:10px;cursor:pointer}
 .bd-month-title:active{background:var(--input-bg)}
 .bd-step{flex:none;width:40px;height:40px;border-radius:13px;border:1px solid var(--card-border);background:var(--input-bg);color:var(--text);font-size:23px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.5,.4,1),opacity .2s}
 .bd-step:disabled{opacity:.28;cursor:default}
@@ -293,16 +293,17 @@ button.bd-stat:active{transform:scale(.97)}
 .mx-title b{display:block;font-size:17px;font-weight:800;letter-spacing:-.2px}
 .mx-title span{display:block;font-size:12px;color:var(--muted);margin-top:1px}
 .mx-head-sp{flex:none;width:38px}
-.mx-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+.mx-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 0 calc(24px + env(safe-area-inset-bottom))}
 .mx-table{border-collapse:separate;border-spacing:0;min-width:100%}
 .mx-table th,.mx-table td{border-bottom:1px solid var(--line);padding:8px 9px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mx-table thead th{position:sticky;top:0;background:var(--bg);z-index:4}
 .mx-name{position:sticky;left:0;z-index:3;background:var(--bg);transform:translateZ(0);text-align:left;width:158px;max-width:158px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600;box-shadow:2px 0 8px -4px rgba(0,0,0,.22)}
 .mx-name b{font-size:15px}
+.mx-table .mx-name{padding-left:14px}
 .mx-num{min-width:72px;font-weight:700}
 .mx-num .mx-pos{color:var(--bd-ok)}
 .mx-num .mx-neg{color:var(--bd-over)}
-.mx-corner{z-index:6}
+.mx-corner{z-index:6;left:0;top:0}
 .mx-arth{min-width:92px;max-width:128px;padding:8px 6px;font-size:12px;font-weight:700;line-height:1.25;text-align:left;white-space:normal;vertical-align:bottom}
 .mx-arth.once{color:var(--blue)}
 .mx-c{min-width:56px;font-size:13px;font-weight:600;cursor:pointer}
@@ -1714,7 +1715,7 @@ function matrixTableHtml(periods){
  periods.forEach(p=>{
   const i=dayInfo(p.pay_date);
   const balCls=p.balance<0?'mx-neg':(p.balance>0?'mx-pos':'');
-  html+='<tr><td class="mx-name"><b>'+i.d+'.'+String(i.m).padStart(2,'0')+'</b></td>'
+  html+='<tr><td class="mx-name"><b>'+i.d+'.'+String(i.m).padStart(2,'0')+'.</b></td>'
    +'<td class="mx-num">'+money(p.income)+'</td>'
    +'<td class="mx-num"><span class="'+balCls+'">'+signed(p.balance)+'</span></td>'
    +'<td class="mx-num">'+money(p.expenses)+'</td>'
