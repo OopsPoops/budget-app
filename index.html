@@ -310,16 +310,20 @@ button.bd-stat:active{transform:scale(.97)}
 .mx-c:active{background:var(--input-bg)}
 .mx-c.done{color:var(--muted)}
 .mx-c .mx-was{font-size:11px;color:var(--muted)}
-.mx-once-eq,.mx-once{min-width:150px;max-width:260px;white-space:normal;text-align:left;vertical-align:top;padding-top:6px;padding-bottom:6px;font-size:12px;line-height:1.45}
+.mx-once-eq,.mx-once{min-width:130px;max-width:240px;white-space:normal;vertical-align:top;padding-top:6px;padding-bottom:6px;font-size:12px;line-height:1.45}
+.mx-table td.mx-name,.mx-table td.mx-once,.mx-table td.mx-once-eq{text-align:left}
+.mx-once-eq{min-width:104px;max-width:150px}
 .mx-once-eq b{font-variant-numeric:tabular-nums}
 .mx-oeq-t{font-weight:700}
-.mx-oeq-p{color:var(--muted);font-size:11px}
-.mx-oamt{font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;border-radius:4px;padding:0 1px}
+.mx-oeq-p{color:var(--muted);font-size:10px;letter-spacing:-.2px}
+.mx-oamt{font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;border-radius:4px;padding:0}
 .mx-oamt:active{background:var(--input-bg)}
+.mx-olrow{display:flex;align-items:baseline;gap:2px}
+.mx-olrow .mx-ol{flex:1 1 0;min-width:0}
 .mx-ol{font-weight:600;cursor:pointer;border-radius:4px;padding:0 1px}
 .mx-ol:active{background:var(--input-bg)}
 .mx-ol.done{color:var(--muted)}
-.mx-ol-sep{font-style:normal;color:var(--muted);padding:0 3px}
+.mx-ol-sep{font-style:normal;color:var(--muted);padding:0 2px;flex:none}
 .mx-empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:15px}
 
 /* формы и подтверждения */
@@ -1720,9 +1724,11 @@ function matrixTableHtml(periods){
   const list=p.items.filter(it=>it.level===1&&!it.permanent);
   if(!list.length)return '<td class="mx-once-eq"></td><td class="mx-once"></td>';
   const tot=list.reduce((s,it)=>s+it.amount,0);
-  const eq='<div class="mx-oeq-t"><b>'+nf.format(tot)+'</b></div><div class="mx-oeq-p">= '+list.map(it=>'<span class="mx-oamt" data-id="'+it.id+'">'+nf.format(it.amount)+'</span>').join(' + ')+'</div>';
-  const names=list.map(it=>'<span class="mx-ol'+(it.done?' done':'')+'" data-id="'+it.id+'">'+esc(it.name)+'</span>').join('<i class="mx-ol-sep">+</i>');
-  return '<td class="mx-once-eq">'+eq+'</td><td class="mx-once">'+names+'</td>';
+  const eq='<div class="mx-oeq-t"><b>'+nf.format(tot)+'</b></div><div class="mx-oeq-p">= '+list.map(it=>'<span class="mx-oamt" data-id="'+it.id+'">'+nf.format(it.amount)+'</span>').join('+')+'</div>';
+  const spans=list.map(it=>'<span class="mx-ol'+(it.done?' done':'')+'" data-id="'+it.id+'">'+esc(it.name)+'</span>');
+  const names=[];
+  for(let i=0;i<spans.length;i+=2)names.push('<div class="mx-olrow">'+spans.slice(i,i+2).join('<i class="mx-ol-sep">+</i>')+'</div>');
+  return '<td class="mx-once-eq">'+eq+'</td><td class="mx-once">'+names.join('')+'</td>';
  };
  let html='<table class="mx-table"><thead><tr>'
   +'<th class="mx-name mx-corner">Дата</th>'
