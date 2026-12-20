@@ -310,13 +310,14 @@ button.bd-stat:active{transform:scale(.97)}
 .mx-c:active{background:var(--input-bg)}
 .mx-c.done{color:var(--muted)}
 .mx-c .mx-was{font-size:11px;color:var(--muted)}
-.mx-once{min-width:190px;max-width:240px;white-space:normal;text-align:left;vertical-align:top;padding-top:6px;padding-bottom:6px}
-.mx-ol{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 4px;font-size:12px;line-height:1.35;font-weight:600;cursor:pointer;border-radius:6px}
+.mx-once-eq,.mx-once{min-width:150px;max-width:260px;white-space:normal;text-align:left;vertical-align:top;padding-top:6px;padding-bottom:6px;font-size:12px;line-height:1.45}
+.mx-once-eq b{font-variant-numeric:tabular-nums}
+.mx-oamt{font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;border-radius:4px;padding:0 1px}
+.mx-oamt:active{background:var(--input-bg)}
+.mx-ol{font-weight:600;cursor:pointer;border-radius:4px;padding:0 1px}
 .mx-ol:active{background:var(--input-bg)}
 .mx-ol.done{color:var(--muted)}
-.mx-ol-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mx-ol-s{flex:none;font-variant-numeric:tabular-nums}
-.mx-ol .mx-was{font-size:10px}
+.mx-ol-sep{font-style:normal;color:var(--muted);padding:0 3px}
 .mx-empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:15px}
 
 /* формы и подтверждения */
@@ -979,7 +980,7 @@ $('bootBody').addEventListener('click',e=>{if(e.target.closest('#bootRetry'))boo
 // ---------- нижняя навигация ----------
 const TABS=['home','basket','settings'];
 function switchTab(name){
-  closeMatrix();   // сводка — подстраница: любая вкладка нижнего меню её закрывает
+  if(window.Budget&&Budget.closeMatrix)Budget.closeMatrix();   // сводка — подстраница: любая вкладка нижнего меню её закрывает
   if(TABS.indexOf(name)<0)name='home';
   $('screen-home').hidden=name!=='home';
   $('screen-basket').hidden=name!=='basket';
@@ -1712,16 +1713,20 @@ function matrixTableHtml(periods){
   if(seen[it.name]===undefined){seen[it.name]=cols.length;cols.push({name:it.name,cells:{}});}
   cols[seen[it.name]].cells[p.pay_date]=it;
  }));
- const onceCell=p=>{
+ // разовые — двумя колонками: сначала «итог=часть1+часть2+…», затем названия через «+»
+ const onceCells=p=>{
   const list=p.items.filter(it=>it.level===1&&!it.permanent);
-  if(!list.length)return '<td class="mx-once"></td>';
-  return '<td class="mx-once">'+list.map(it=>
-   '<div class="mx-ol'+(it.done?' done':'')+'" data-id="'+it.id+'"><span class="mx-ol-n">'+esc(it.name)+'</span><span class="mx-ol-s">'+mxAmount(it)+'</span></div>').join('')+'</td>';
+  if(!list.length)return '<td class="mx-once-eq"></td><td class="mx-once"></td>';
+  const tot=list.reduce((s,it)=>s+it.amount,0);
+  const eq='<b>'+nf.format(tot)+'</b>= '+list.map(it=>'<span class="mx-oamt" data-id="'+it.id+'">'+nf.format(it.amount)+'</span>').join(' + ');
+  const names=list.map(it=>'<span class="mx-ol'+(it.done?' done':'')+'" data-id="'+it.id+'">'+esc(it.name)+'</span>').join('<i class="mx-ol-sep">+</i>');
+  return '<td class="mx-once-eq">'+eq+'</td><td class="mx-once">'+names+'</td>';
  };
  let html='<table class="mx-table"><thead><tr>'
   +'<th class="mx-name mx-corner">Дата</th>'
   +'<th class="mx-num">Доход</th><th class="mx-num">Остаток</th><th class="mx-num">Расходы</th>'
   +cols.map(c=>'<th class="mx-arth" title="'+esc(c.name)+'">'+esc(c.name)+'</th>').join('')
+  +'<th class="mx-arth once-eq" title="Сумма разовых трат: итог = части">Σ</th>'
   +'<th class="mx-arth once" title="Разовые траты каждой зарплаты">Разовые</th>'
   +'</tr></thead><tbody>';
  periods.forEach(p=>{
@@ -1733,7 +1738,7 @@ function matrixTableHtml(periods){
    +'<td class="mx-num">'+money(p.expenses)+'</td>'
    +cols.map(c=>{const it=c.cells[p.pay_date];
     return it?'<td class="mx-c'+(it.done?' done':'')+'" data-id="'+it.id+'">'+mxAmount(it)+'</td>':'<td></td>';}).join('')
-   +onceCell(p)
+   +onceCells(p)
    +'</tr>';
  });
  return html+'</tbody></table>';
@@ -2541,10 +2546,12 @@ window.Budget={
   if(isOpen()&&S.state&&!S.busy&&!S.dragging&&S.doneOps===0&&!asking&&!formOpen())load(false);
   if(!$('screen-basket').hidden&&B.items!==null&&!B.busy&&!B.dragging&&!asking&&!formOpen())basketLoad();
  },
+ closeMatrix,   // сводка живёт внутри этого модуля — наружу торчит только через Budget
  // выход: ничего из бюджета не остаётся на экране
  close(){
   S.seq++;
   try{localStorage.removeItem(CACHE_KEY);}catch(e){}   // при выходе кэш не оставляем
+  MX.open=false;$('matrixBackdrop').classList.remove('visible');
   S.state=null;S.sel=null;S.ghost=null;S.busy=false;S.dragging=false;S.prefetch=null;
   S.doneOps=0;S.expanded.clear();S.filterOn=false;S.filter='';
   setSheetLink(null);
