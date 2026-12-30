@@ -697,13 +697,16 @@ function setDirectState(v){
   directState=v;
   try{sessionStorage.setItem('budget_direct',String(v));}catch(e){}
 }
-const DIRECT_TIMEOUT=6000;
+// Таймаут прямого канала: с включённым прокси держим короткий — при сбое быстро уходим на GAS.
+// С выключенным прокси Render — единственный канал, поэтому ждём дольше: бесплатный инстанс
+// засыпает и просыпается до минуты, а прежний лимит в 6 с обрывал запрос ещё до ответа.
+const directTimeout=()=>proxyOn()?6000:30000;
 
 async function directCall(path,method,token,body){
   const headers={"Content-Type":"application/json"};
   if(token)headers["Authorization"]="Bearer "+token;
   const ctrl=new AbortController();
-  const timer=setTimeout(()=>ctrl.abort(),DIRECT_TIMEOUT);
+  const timer=setTimeout(()=>ctrl.abort(),directTimeout());
   try{
     const res=await fetch(API_DIRECT+path,{
       method,
@@ -784,6 +787,14 @@ async function api(path,options={}){
   const late=await Promise.race([d,new Promise(r=>setTimeout(()=>r(null),2500))]);
   return late||first.r;
 }
+
+// Keep-alive: бесплатный Render засыпает после ~15 минут простоя. Пока приложение открыто,
+// раз в 8 минут пингуем /api/me, чтобы сервер не успевал заснуть между действиями.
+setInterval(()=>{
+ const t=getToken();
+ if(!t||document.hidden)return;
+ fetch(API_DIRECT+'/api/me',{headers:{Authorization:'Bearer '+t}}).catch(()=>{});
+},8*60*1000);
 
 // запрос бюджета: возвращает data, при ошибке бросает Error со status; 401 — сразу на экран входа
 async function request(path,options){
