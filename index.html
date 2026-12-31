@@ -2097,10 +2097,56 @@ window.BasketPrefetch=p=>{B.prefetch=p;};
 function bcall(path,extra){
  return post('/api/basket/'+path,{...extra,request_id:newRequestId()});
 }
-// Быстрые изменения без формы (количество, «куплено»): сначала экран, потом сервер, по очереди.
-let basketChain=Promise.resolve();
+// Быстрые правки корзины копятся в очереди и уходят на сервер одним пакетом
+// (/api/basket/batch): серия отметок «куплено» — это один запрос вместо N,
+// меньше шансов упереться в таймаут или лимиты. awaited-операции (формы,
+// сортировка) ждут свой результат через bkResults.
+let bkQueue=[],bkQSeq=0,bkDrainP=null,bkFlushT=null;
+const BK_FLUSH_MS=800;
+const bkResults=new Map();
+function bkPush(op,wants,awaited){
+ const qid=awaited?++bkQSeq:0;
+ bkQueue.push({qid,op,wants:wants||[]});
+ if(awaited)bkResults.set(qid,null);
+ clearTimeout(bkFlushT);
+ bkFlushT=setTimeout(bkDrain,BK_FLUSH_MS);
+ return qid;
+}
+function bkDrain(){
+ if(bkDrainP)return bkDrainP;
+ bkDrainP=(async()=>{
+  try{
+   while(bkQueue.length){
+    const batch=bkQueue;bkQueue=[];
+    const wants=batch.reduce((a,b)=>a.concat(b.wants),[]);
+    try{
+     const data=await post('/api/basket/batch',{ops:batch.map(b=>b.op),request_id:newRequestId()});
+     B.seq++;bkAdopt(data);renderBasket();
+     batch.forEach(b=>{if(b.qid)bkResults.set(b.qid,{ok:true,data});});
+    }catch(error){
+     alertError(error);
+     if(!(error&&error.status===401))basketLoad();
+     batch.forEach(b=>{if(b.qid)bkResults.set(b.qid,{ok:false,error});});
+    }finally{
+     wants.forEach(k=>bkWantDone(k));
+    }
+   }
+  }finally{bkDrainP=null;}
+ })();
+ return bkDrainP;
+}
+async function bkCommitOp(op,wants){
+ const qid=bkPush(op,wants,true);
+ clearTimeout(bkFlushT);
+ await bkDrain();
+ const res=bkResults.get(qid);bkResults.delete(qid);
+ if(res&&!res.ok)throw res.error;
+ return res&&res.data;
+}
+// в очереди уже лежит удаление товара — дальнейшие правки по нему не шлём
+function bkDeleteQueued(id){return bkQueue.some(q=>q.op.op==='delete'&&q.op.id===id);}
 function basketQty(id,dir){
- if(B.busy||B.dragging||!B.items)return;
+ if(B.busy||B.dragging||!B.items||bkDeleteQueued(id))return;
  const it=B.items.find(x=>x.id===id);
  if(!it)return;
  if(B.pending.has(id)){
@@ -2120,21 +2166,8 @@ function basketQty(id,dir){
  const qty=q,price=it.price,name=it.name,unit=it.unit||'шт';
  const wkey=bkWant(id,'qty',q);
  const wkey2=weighted?bkWant(id,'price',price):null;
- basketChain=basketChain.then(async()=>{
-  try{
-   const data=weighted
-    ?await bcall('item/update',{id,name,qty,price,unit})
-    :await bcall('item/qty',{id,qty});
-   bkAdopt(data);
-   renderBasket();
-  }catch(error){
-   alertError(error);
-   if(!(error&&error.status===401))basketLoad();
-  }finally{
-   bkWantDone(wkey);
-   if(wkey2)bkWantDone(wkey2);
-  }
- });
+ const op=weighted?{op:'update',id,name,qty,price,unit}:{op:'qty',id,qty};
+ bkPush(op,[wkey].concat(wkey2?[wkey2]:[]));
 }
 // «−» на минимальном количестве: строка показывает 0 и пульсирует,
 // через 4 секунды товар удаляется. «+», карточка или «куплено» отменяют.
@@ -2143,7 +2176,7 @@ function startPendingDelete(it){
  cancelPending(it.id);
  B.pending.set(it.id,{timer:setTimeout(()=>{
   B.pending.delete(it.id);
-  basketCommit('item/delete',{id:it.id});
+  bkCommitOp({op:'delete',id:it.id}).then(()=>uiHaptic('success')).catch(()=>{});
  },PENDING_DELETE_MS)});
  renderBasket();
  selectionHaptic();
@@ -2157,7 +2190,7 @@ function cancelPending(id){
  renderBasket();
 }
 function basketBought(id){
- if(B.busy||B.dragging||!B.items)return;
+ if(B.busy||B.dragging||!B.items||bkDeleteQueued(id))return;
  const it=B.items.find(x=>x.id===id);
  if(!it)return;
  cancelPending(id);
@@ -2166,18 +2199,7 @@ function basketBought(id){
  renderBasket();
  selectionHaptic();
  const wkey=bkWant(id,'bought',next);
- basketChain=basketChain.then(async()=>{
-  try{
-   const data=await bcall('item/bought',{id,bought:next});
-   bkAdopt(data);
-   renderBasket();
-  }catch(error){
-   alertError(error);
-   if(!(error&&error.status===401))basketLoad();
-  }finally{
-   bkWantDone(wkey);
-  }
- });
+ bkPush({op:'bought',id,bought:next},[wkey]);
 }
 // «Снять все»: одним нажатием убирает отметки «куплено» у всех позиций.
 function basketUncheckAll(){
@@ -2187,19 +2209,7 @@ function basketUncheckAll(){
  selectionHaptic();
  B.items.forEach(x=>{if(x.bought)x.bought=false;});
  renderBasket();
- basketChain=basketChain.then(async()=>{
-  let last=null;
-  for(const id of ids){
-   try{
-    last=await bcall('item/bought',{id,bought:false});
-   }catch(error){
-    alertError(error);
-    if(!(error&&error.status===401))basketLoad();
-    return;
-   }
-  }
-  if(last){bkAdopt(last);renderBasket();}
- });
+ ids.forEach(id=>bkPush({op:'bought',id,bought:false}));
 }
 // ---------- форма товара ----------
 function basketFields(it){
@@ -2290,11 +2300,20 @@ function renderBkSuggest(){
 }
 const bkNames=()=>[...new Set([...basketItems().map(x=>x.name),...B.deleted])];
 async function basketCommit(action,extra){
- const data=await bcall(action,extra);
- B.seq++;
- bkAdopt(data);
- renderBasket();
+ await bkCommitOp(basketOp(action,extra));
  uiHaptic('success');
+}
+// старые имена действий → операции пакетного запроса
+function basketOp(action,extra){
+ switch(action){
+  case 'item/add':return{op:'add',name:extra.name,qty:extra.qty,price:extra.price,unit:extra.unit};
+  case 'item/update':return{op:'update',id:extra.id,name:extra.name,qty:extra.qty,price:extra.price,unit:extra.unit};
+  case 'item/delete':return{op:'delete',id:extra.id};
+  case 'item/bought':return{op:'bought',id:extra.id,bought:extra.bought};
+  case 'item/qty':return{op:'qty',id:extra.id,qty:extra.qty};
+  case 'reorder':return{op:'reorder',ids:extra.ids};
+  default:return extra;
+ }
 }
 function openBasketAdd(){
  if(B.busy)return;
@@ -2348,7 +2367,7 @@ async function basketCommitOrder(list,ids){
  B.seq++;
  renderBasket();
  try{
-  const data=await bcall('reorder',{ids:order});
+  const data=await bkCommitOp({op:'reorder',ids:order});
   B.seq++;
   bkAdopt(data);
   B.busy=false;
@@ -2598,6 +2617,7 @@ window.Budget={
   if(asking)closeSheet(null);
   $('budgetBody').innerHTML='';
   B.items=null;B.deleted=[];B.pending.forEach(p=>clearTimeout(p.timer));B.pending.clear();B.want.clear();B.pend.clear();B.busy=false;B.loading=false;B.dragging=false;B.pendingRender=false;B.noClick=false;B.prefetch=null;
+  bkQueue=[];bkResults.clear();clearTimeout(bkFlushT);
   $('basketBody').innerHTML='';
  }
 };
