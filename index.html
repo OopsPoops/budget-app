@@ -559,6 +559,10 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
         <span class="st-copy"><span class="st-t">Google прокси</span><span class="st-s">Запасной канал до сервера через Google</span></span>
         <span class="ios-switch" aria-hidden="true"><i></i></span>
       </button>
+      <button class="st-row has-ico" id="proxyUrlEdit" type="button">
+        <span class="st-ico c-sky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg></span>
+        <span class="st-copy"><span class="st-t">Адрес прокси</span><span class="st-s" id="proxyUrlSub">script.google.com/macros/…</span></span>
+      </button>
       <button class="st-row has-ico" id="hardReload" type="button">
         <span class="st-ico c-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11A8 8 0 1 0 18.7 15.6"/><path d="M20 5v6h-6"/></svg></span>
         <span class="st-copy"><span class="st-t">Обновить страницу</span></span>
@@ -682,6 +686,13 @@ const API="https://script.google.com/macros/s/AKfycbw2S8nKASSRnuIu_gW60rnr26mUgy
 const API_DIRECT="https://budget-app-x2s2.onrender.com";
 const TOKEN_KEY="budget_token";
 const PROXY_KEY="budget_proxy";
+const PROXY_URL_KEY="budget_proxy_url";
+// URL прокси можно переопределить в настройках («Адрес прокси») — хранится в localStorage,
+// чтобы менять его без коммитов. Пусто — используется зашитый API.
+function proxyUrl(){
+  try{const u=localStorage.getItem(PROXY_URL_KEY);if(u)return u;}catch(e){}
+  return API;
+}
 // Google-прокси — запасной канал на случай блокировки onrender.com провайдером.
 // По умолчанию включён: прямой канал и прокси работают в автоподборе, тумблер
 // в настройках/на входе отключает прокси совсем (только direct).
@@ -738,7 +749,7 @@ function proxyPayload(method,path,token,body){
 async function proxyCall(payload){
   for(let attempt=0;attempt<2;attempt++){
     try{
-      const res=await fetch(API,{
+      const res=await fetch(proxyUrl(),{
         method:"POST",
         headers:{"Content-Type":"text/plain"},
         body:JSON.stringify(payload)
@@ -918,6 +929,29 @@ proxyBtns.forEach(b=>b.addEventListener('click',()=>{
  paintProxy();
  selectionHaptic();
 }));
+
+// «Адрес прокси»: показываем хвост URL, по тапу — prompt для нового адреса.
+// Пустой ввод = вернуться к зашитому API.
+function paintProxyUrl(){
+  const el=$('proxyUrlSub');
+  if(!el)return;
+  try{
+    const u=localStorage.getItem(PROXY_URL_KEY);
+    el.textContent=u?u.replace(/^https?:\/\//,'').slice(0,42):'script.google.com/macros/…';
+  }catch(e){}
+}
+paintProxyUrl();
+$('proxyUrlEdit').addEventListener('click',()=>{
+  const cur=proxyUrl();
+  const v=prompt('URL веб-приложения прокси (…/exec):',cur===API?'':cur);
+  if(v===null)return;
+  try{
+    const u=v.trim();
+    if(u)localStorage.setItem(PROXY_URL_KEY,u);else localStorage.removeItem(PROXY_URL_KEY);
+  }catch(e){}
+  paintProxyUrl();
+  selectionHaptic();
+});
 
 $('hardReload').addEventListener('click',()=>{
  // «жёсткая» перезагрузка: обходим кэш документа, как Cmd+Shift+R
