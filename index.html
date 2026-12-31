@@ -82,6 +82,8 @@ button{-webkit-tap-highlight-color:transparent}
 .login-card h1{margin:0 0 6px;text-align:center;font-size:24px;font-weight:800;letter-spacing:-.6px}
 .login-card .bd-add{margin-top:6px}
 .login-error{margin:0;min-height:1.3em;text-align:center;font-size:13px;color:#cf3434}
+.login-proxy{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:9px 13px;border:1px solid var(--line);border-radius:14px;background:var(--input-bg);color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.login-proxy[aria-checked="true"]{color:var(--text)}
 
 .value-input{min-width:0;flex:1;border:1px solid var(--line);border-radius:13px;background:var(--input-bg);padding:13px 14px;color:var(--input-text);-webkit-text-fill-color:var(--input-text);caret-color:var(--blue);font-size:15px}
 .value-input::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1}
@@ -519,6 +521,10 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
     <label class="field"><span>Логин</span><input class="value-input bd-left" id="loginUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label class="field"><span>Пароль</span><input class="value-input bd-left" id="loginPass" type="password" autocomplete="current-password" required></label>
     <button class="bd-add" type="submit" id="loginBtn">Войти</button>
+    <button class="login-proxy" id="proxyToggleLogin" type="button" role="switch" aria-checked="false" data-proxy-toggle>
+      <span>Google прокси</span>
+      <span class="ios-switch" aria-hidden="true"><i></i></span>
+    </button>
     <p class="login-error" id="loginError"></p>
   </form>
 </main>
@@ -548,7 +554,7 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
         <span class="st-copy"><span class="st-t">Тема</span></span>
         <span class="ios-switch" aria-hidden="true"><i></i></span>
       </button>
-      <button class="st-row has-ico" id="proxyToggle" type="button" role="switch" aria-checked="false" aria-label="Google прокси" title="Google прокси">
+      <button class="st-row has-ico" id="proxyToggle" type="button" role="switch" aria-checked="false" data-proxy-toggle aria-label="Google прокси" title="Google прокси">
         <span class="st-ico c-sky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8l-4 4 4 4M17 8l4 4-4 4M4 12h16"/></svg></span>
         <span class="st-copy"><span class="st-t">Google прокси</span><span class="st-s">Запасной канал до сервера через Google</span></span>
         <span class="ios-switch" aria-hidden="true"><i></i></span>
@@ -754,7 +760,18 @@ async function api(path,options={}){
   const body=options.body||"{}";
   if(!proxyOn())return directCall(path,method,token,body);   // прокси выключен — только прямой канал
   if(directState<0)return proxyCall(proxyPayload(method,path,token,body));
-  if(directState>0)return directCall(path,method,token,body);
+  if(directState>0){
+   // Прямой канал раньше работал, но сейчас может лежать/быть заблокирован —
+   // при сетевом сбое или 403 уходим на прокси, как для ещё не проверенного канала.
+   try{
+    const r=await directCall(path,method,token,body);
+    if(r&&r.status===403){setDirectState(-1);return proxyCall(proxyPayload(method,path,token,body));}
+    return r;
+   }catch(e){
+    setDirectState(-1);
+    return proxyCall(proxyPayload(method,path,token,body));
+   }
+  }
   if(method!=="GET"){
     // Для изменений данных не дублируем запрос: сначала прямой канал, при сбое — прокси.
     try{
@@ -889,15 +906,17 @@ $('loginForm').addEventListener('submit',async e=>{
   }
 });
 
-// тумблер Google-прокси: выкл — только прямой канал до Render, вкл — как раньше (авто/прокси)
-const proxyBtn=$('proxyToggle');
-function paintProxy(){proxyBtn.setAttribute('aria-checked',proxyOn()?'true':'false');}
+// тумблер Google-прокси: выкл — только прямой канал до Render, вкл — как раньше (авто/прокси).
+// Рядом с формой входа и в настройках — чтобы канал можно было переключить, даже когда
+// сервер недоступен напрямую и в настройки не попасть.
+const proxyBtns=document.querySelectorAll('[data-proxy-toggle]');
+function paintProxy(){proxyBtns.forEach(b=>b.setAttribute('aria-checked',proxyOn()?'true':'false'));}
 paintProxy();
-proxyBtn.addEventListener('click',()=>{
+proxyBtns.forEach(b=>b.addEventListener('click',()=>{
  try{localStorage.setItem(PROXY_KEY,proxyOn()?'0':'1');}catch(e){}
  paintProxy();
  selectionHaptic();
-});
+}));
 $('hardReload').addEventListener('click',()=>{
  // «жёсткая» перезагрузка: обходим кэш документа, как Cmd+Shift+R
  const u=new URL(location.href);
