@@ -2067,8 +2067,8 @@ function basketBodyHtml(){
   +'<div class="bd-list" data-group="open">'+(open.length?open.map(basketRowHtml).join(''):'<div class="bd-empty">Всё куплено. Добавь новые товары кнопкой ниже.</div>')+'</div>'
   +(bought.length?'<div class="bk-bought-label"><span>Куплено</span><button class="bk-uncheck" type="button" data-act="buncheck">Снять все</button></div><div class="bd-list" data-group="bought">'+bought.map(basketRowHtml).join('')+'</div>':'')
   +'</section>'
-  +'<div class="bk-bar"><button class="bd-add" type="button" data-act="badd"><span class="bd-plus">+</span>Добавить товар</button>'
-  +'<div class="bk-total"><div><span>Итого</span>'+(bought.length?'<small>куплено '+money(basketSum(bought))+'</small>':'')+'</div><b>'+money(basketSum(open))+'</b></div></div>';
+  +'<div class="bk-bar"><div class="bk-total"><div><span>Итого</span>'+(bought.length?'<small>куплено '+money(basketSum(bought))+'</small>':'')+'</div><b>'+money(basketSum(open))+'</b></div>'
+  +'<button class="bd-add" type="button" data-act="badd"><span class="bd-plus">+</span>Добавить товар</button></div>';
 }
 // длинные названия в корзине — бегущая строка: меряем переполнение и задаём сдвиг/длительность
 function bkMarqueeInit(){
