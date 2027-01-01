@@ -428,7 +428,7 @@ input:autofill{-webkit-text-fill-color:var(--input-text)!important;box-shadow:0 
 :root[data-theme="dark"] .bottom-nav .nav-pill{background:linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.07));border-color:rgba(255,255,255,.2);box-shadow:0 3px 12px rgba(0,0,0,.35),inset 0 1px 2px rgba(255,255,255,.28)}
 :root[data-theme="dark"] .bottom-nav .nav-pill::before{opacity:.35}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.bottom-nav{background:rgba(255,255,255,.60)}:root[data-theme="dark"] .bottom-nav{background:rgba(38,38,40,.80)}}
-body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer-events:none}
+body.keyboard-open .bottom-nav-wrap,body.keyboard-open .bk-bar{transform:translateY(140%);opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.bottom-nav .nav-button,.bottom-nav .nav-icon,.bottom-nav .nav-pill{transition:none}}
 @media(max-width:360px){.bottom-nav{height:58px}.bottom-nav .nav-button{height:52px}.bottom-nav .nav-icon{width:34px;height:34px}.bottom-nav .nav-icon svg{width:34px;height:34px}}
 
@@ -491,7 +491,10 @@ body.keyboard-open .bottom-nav-wrap{transform:translateY(140%);opacity:0;pointer
 :root[data-theme="dark"] .bk-sug b{color:#7cf0de;background:rgba(69,224,203,.2)}
 .bk-sug:active{transform:scale(.94)}
 @keyframes bkSugIn{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
-.bk-total{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:13px 16px;border-radius:18px;background:var(--card-grad);border:1px solid var(--card-border);box-shadow:var(--shadow)}
+.bk-bar{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(calc(100% - 36px),484px);display:flex;gap:8px;align-items:stretch}
+.bk-bar .bd-add{flex:none;width:auto;margin:0;min-height:48px;padding:0 15px;border-radius:18px;font-size:15px}
+.bk-total{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;border-radius:18px;background:var(--card-grad);border:1px solid var(--card-border);box-shadow:var(--shadow)}
+#screen-basket{padding-bottom:52px}
 .save-pill{position:fixed;z-index:45;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%) translateY(-8px);display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:var(--card-grad);border:1px solid var(--card-border);box-shadow:var(--shadow);color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.1px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 .save-pill.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 .save-spin{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--muted) 25%,transparent);border-top-color:var(--blue);animation:saveSpin .8s linear infinite}
@@ -2064,8 +2067,8 @@ function basketBodyHtml(){
   +'<div class="bd-list" data-group="open">'+(open.length?open.map(basketRowHtml).join(''):'<div class="bd-empty">Всё куплено. Добавь новые товары кнопкой ниже.</div>')+'</div>'
   +(bought.length?'<div class="bk-bought-label"><span>Куплено</span><button class="bk-uncheck" type="button" data-act="buncheck">Снять все</button></div><div class="bd-list" data-group="bought">'+bought.map(basketRowHtml).join('')+'</div>':'')
   +'</section>'
-  +'<button class="bd-add" type="button" data-act="badd"><span class="bd-plus">+</span>Добавить товар</button>'
-  +'<div class="bk-total"><div><span>Итого</span>'+(bought.length?'<small>куплено '+money(basketSum(bought))+'</small>':'')+'</div><b>'+money(basketSum(open))+'</b></div>';
+  +'<div class="bk-bar"><button class="bd-add" type="button" data-act="badd"><span class="bd-plus">+</span>Добавить товар</button>'
+  +'<div class="bk-total"><div><span>Итого</span>'+(bought.length?'<small>куплено '+money(basketSum(bought))+'</small>':'')+'</div><b>'+money(basketSum(open))+'</b></div></div>';
 }
 // длинные названия в корзине — бегущая строка: меряем переполнение и задаём сдвиг/длительность
 function bkMarqueeInit(){
